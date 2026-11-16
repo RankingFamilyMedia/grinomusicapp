@@ -1,0 +1,2 @@
+Flutter build apk --debug --target-platform android-arm64
+Build succeeded. Package ID com.grinomusic.grinobeats. APK signature verified.

@@ -1,0 +1,8 @@
+00:00 +0: loading /workspace/scratch/189f9ac855e5/grinobeats/mobile/test/server_config_test.dart
+00:00 +0: /workspace/scratch/189f9ac855e5/grinobeats/mobile/test/server_config_test.dart: server address accepts an HTTPS origin
+00:00 +1: /workspace/scratch/189f9ac855e5/grinobeats/mobile/test/server_config_test.dart: debug LAN endpoint can be configured
+00:00 +2: /workspace/scratch/189f9ac855e5/grinobeats/mobile/test/server_config_test.dart: release refuses insecure transport
+00:00 +3: /workspace/scratch/189f9ac855e5/grinobeats/mobile/test/server_config_test.dart: server address refuses credentials, queries and API paths
+00:00 +4: /workspace/scratch/189f9ac855e5/grinobeats/mobile/test/format_test.dart: Ghana cedi prices use integer minor units
+00:00 +5: /workspace/scratch/189f9ac855e5/grinobeats/mobile/test/auth_screen_test.dart: registration validates identity fields before any network request
+00:02 +6: All tests passed!

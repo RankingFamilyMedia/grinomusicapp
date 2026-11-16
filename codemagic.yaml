@@ -1,0 +1,40 @@
+workflows:
+  android-test:
+    name: GrinoBeats Android debug APK
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      flutter: 3.50.0
+      vars:
+        # Set to your real HTTPS backend in Codemagic, not a secret.
+        API_URL: https://example.invalid
+        GRINOBEATS_ADMOB_APP_ID: ca-app-pub-6208745110537063~3563818325
+        GRINOBEATS_ADMOB_BANNER_ID: ca-app-pub-6208745110537063/9383031926
+    scripts:
+      - name: Generate platform runners
+        script: python3 scripts/bootstrap_mobile.py
+      - name: Validate Flutter
+        script: cd mobile && flutter analyze --no-fatal-infos --no-fatal-warnings && flutter test
+      - name: Build debug APK
+        script: cd mobile && flutter build apk --debug --dart-define=API_URL=$API_URL --dart-define=GRINOBEATS_ADMOB_BANNER_ID=$GRINOBEATS_ADMOB_BANNER_ID
+    artifacts:
+      - mobile/build/app/outputs/flutter-apk/app-debug.apk
+  ios-unsigned:
+    name: GrinoBeats iOS unsigned validation
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      flutter: 3.50.0
+      vars:
+        API_URL: https://example.invalid
+        GRINOBEATS_ADMOB_APP_ID: ca-app-pub-6208745110537063~3563818325
+        GRINOBEATS_ADMOB_BANNER_ID: ca-app-pub-6208745110537063/9383031926
+    scripts:
+      - name: Generate platform runners
+        script: python3 scripts/bootstrap_mobile.py
+      - name: Validate Flutter
+        script: cd mobile && flutter analyze --no-fatal-infos --no-fatal-warnings && flutter test
+      - name: Build unsigned iOS app
+        script: cd mobile && flutter build ios --release --no-codesign --dart-define=API_URL=$API_URL --dart-define=GRINOBEATS_ADMOB_BANNER_ID=$GRINOBEATS_ADMOB_BANNER_ID
+    artifacts:
+      - mobile/build/ios/iphoneos/Runner.app

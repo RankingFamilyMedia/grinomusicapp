@@ -1,0 +1,27 @@
+/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_account_deletion_revokes_session_and_login (test_marketplace.MarketplaceTests.test_account_deletion_revokes_session_and_login) ... ok
+test_admin_moderation_requires_approved_producer (test_marketplace.MarketplaceTests.test_admin_moderation_requires_approved_producer) ... ok
+test_cross_account_download_and_payment_rejected (test_marketplace.MarketplaceTests.test_cross_account_download_and_payment_rejected) ... ok
+test_duplicate_payment_does_not_duplicate_ledger (test_marketplace.MarketplaceTests.test_duplicate_payment_does_not_duplicate_ledger) ... ok
+test_expired_session_is_rejected (test_marketplace.MarketplaceTests.test_expired_session_is_rejected) ... ok
+test_favourite_toggle (test_marketplace.MarketplaceTests.test_favourite_toggle) ... ok
+test_forged_webhook_is_rejected (test_marketplace.MarketplaceTests.test_forged_webhook_is_rejected) ... ok
+test_full_sale_private_download_and_balanced_ledger (test_marketplace.MarketplaceTests.test_full_sale_private_download_and_balanced_ledger) ... ok
+test_licence_pdf_is_private_and_valid (test_marketplace.MarketplaceTests.test_licence_pdf_is_private_and_valid) ... ok
+test_ownership_and_upload_validation (test_marketplace.MarketplaceTests.test_ownership_and_upload_validation) ... ok
+test_payout_balance_reserved_and_cannot_double_withdraw (test_marketplace.MarketplaceTests.test_payout_balance_reserved_and_cannot_double_withdraw) ... ok
+test_private_file_routes_not_exposed (test_marketplace.MarketplaceTests.test_private_file_routes_not_exposed) ... ok
+test_producer_and_admin_review_preview_authorisation (test_marketplace.MarketplaceTests.test_producer_and_admin_review_preview_authorisation) ... ok
+test_reviewed_order_disables_delivery_and_payout (test_marketplace.MarketplaceTests.test_reviewed_order_disables_delivery_and_payout) ... ok
+test_self_purchase_and_mobile_channel_rejected (test_marketplace.MarketplaceTests.test_self_purchase_and_mobile_channel_rejected) ... ok
+test_session_revocation (test_marketplace.MarketplaceTests.test_session_revocation) ... ok
+test_sold_beat_cannot_be_edited_or_relisted (test_marketplace.MarketplaceTests.test_sold_beat_cannot_be_edited_or_relisted) ... ok
+test_two_buyers_cannot_buy_same_exclusive (test_marketplace.MarketplaceTests.test_two_buyers_cannot_buy_same_exclusive) ... ok
+test_valid_webhook_is_verified_and_idempotent (test_marketplace.MarketplaceTests.test_valid_webhook_is_verified_and_idempotent) ... ok
+test_wrong_amount_and_currency_never_fulfilled (test_marketplace.MarketplaceTests.test_wrong_amount_and_currency_never_fulfilled) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 11.887s
+
+OK

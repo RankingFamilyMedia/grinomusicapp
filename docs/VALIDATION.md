@@ -29,11 +29,11 @@ See README.md for the full v1 scope and remaining production requirements.
 
 ## Release candidate — 16 November 2026
 
-- Version: `1.0.1` (version code `2`).
+- Version: `1.0.2` (version code `4`; code `3` was already used).
 - Package: `com.grinomusic.grinobeats`.
 - Flutter analysis: passed with no issues.
 - Flutter tests: 6 passed.
 - Android release AAB: built and signed with the configured local upload key.
-- AAB SHA-256: `2FAF39D96E071FEADE13EED796B987B2EAB535B7C73A03C6364B33C9FA09E6BF`.
+- AAB SHA-256: `F1AD5BE24446184E7A7DD2732937E0EE2B220AD46619708E2D5BBF39DFDBD6EE`.
 - The release candidate was built with the safe placeholder API URL `https://example.invalid` because no production GrinoBeats backend has been deployed. Replace it with the real HTTPS beats API URL before Play submission.
 - Firebase was not enabled: no GrinoApp Firebase configuration exists in the source, and unrelated Firebase files were not copied.

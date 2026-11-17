@@ -29,8 +29,8 @@ class Api {
   Uri uri(String path) =>
       Uri.parse('${base.replaceAll(RegExp(r'/$'), '')}$path');
   Map<String, String> get headers => {
-    if (token != null) 'Authorization': 'Bearer $token',
-  };
+        if (token != null) 'Authorization': 'Bearer $token',
+      };
 
   Future<void> init() async {
     base = await storage.read(key: 'server') ?? defaultBase;
@@ -94,9 +94,8 @@ class Api {
       final response = await http.Response.fromStream(
         await client.send(request).timeout(const Duration(seconds: 35)),
       );
-      final dynamic parsed = response.body.isEmpty
-          ? null
-          : jsonDecode(response.body);
+      final dynamic parsed =
+          response.body.isEmpty ? null : jsonDecode(response.body);
       if (response.statusCode >= 400) {
         final detail = parsed is Map ? parsed['detail'] : 'Request failed';
         throw ApiException(
@@ -175,6 +174,39 @@ class Api {
       final body = jsonDecode(response.body) as Map;
       throw ApiException(body['detail'].toString(), response.statusCode);
     }
+  }
+
+  Future<void> uploadProfileImage(PlatformFile file) async {
+    final request = http.MultipartRequest(
+      'POST',
+      uri('/api/me/profile-image'),
+    );
+    request.headers.addAll(headers);
+    if (file.path != null) {
+      request.files.add(
+        await http.MultipartFile.fromPath(
+          'file',
+          file.path!,
+          filename: file.name,
+        ),
+      );
+    } else if (file.bytes != null) {
+      request.files.add(
+        http.MultipartFile.fromBytes('file', file.bytes!, filename: file.name),
+      );
+    } else {
+      throw ApiException(
+        'Could not read this image. Pick it again from your device.',
+      );
+    }
+    final response = await http.Response.fromStream(
+      await client.send(request).timeout(const Duration(minutes: 2)),
+    );
+    if (response.statusCode >= 400) {
+      final body = jsonDecode(response.body) as Map;
+      throw ApiException(body['detail'].toString(), response.statusCode);
+    }
+    user = Map<String, dynamic>.from(jsonDecode(response.body) as Map);
   }
 
   Future<Uint8List> download(String id, {bool pdf = false}) async {

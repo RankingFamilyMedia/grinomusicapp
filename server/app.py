@@ -38,6 +38,10 @@ BASE_URL = os.getenv('PUBLIC_URL', 'http://127.0.0.1:8000').rstrip('/')
 COMMISSION = int(os.getenv('COMMISSION_BPS', '1500'))
 HOLD_DAYS = int(os.getenv('PAYOUT_HOLD_DAYS', '7'))
 MAX_UPLOAD = int(os.getenv('MAX_UPLOAD_MB', '100')) * 1024 * 1024
+DEFAULT_BEAT_PRICE = int(float(os.getenv('DEFAULT_BEAT_PRICE_GHS', '300')) * 100)
+GRINOMUSIC_URL = os.getenv('GRINOMUSIC_URL', 'https://grinomusic.org').rstrip('/')
+GRINOMUSIC_PRIVACY_URL = os.getenv('GRINOMUSIC_PRIVACY_URL', GRINOMUSIC_URL + '/help/article?slug=privacy-policy')
+GRINOMUSIC_DELETION_URL = os.getenv('GRINOMUSIC_DELETION_URL', GRINOMUSIC_URL + '/account/privacy')
 LICENCE = '''GrinoBeats Exclusive Beat Licence — version 1 (launch template).
 The producer grants the named buyer an exclusive commercial licence to create and distribute songs using this beat. The producer will cease new sales of this beat. Existing disclosed licences remain valid. Producer credit is required. Copyright and publishing are not transferred by this licence; any publishing/royalty split requires a separate signed agreement. The buyer may not resell the instrumental itself or enrol it in Content ID without written agreement. Samples and prior licences are disclosed below. This template must be reviewed and approved by the operator before real-money launch.'''
 
@@ -64,10 +68,16 @@ def db(write=False):
 
 def init():
     DATA.mkdir(parents=True, exist_ok=True)
-    for x in ['masters', 'previews', 'artworks', 'incoming']: (DATA / x).mkdir(exist_ok=True)
+    for x in ['masters', 'previews', 'artworks', 'profiles', 'incoming']: (DATA / x).mkdir(exist_ok=True)
     with db() as c:
         c.execute('PRAGMA journal_mode=WAL')
         c.executescript((Path(__file__).parent / 'schema.sql').read_text())
+        # Additive migrations keep existing GrinoBeats installations and data intact.
+        columns = {row[1] for row in c.execute('PRAGMA table_info(users)').fetchall()}
+        if 'location' not in columns:
+            c.execute("ALTER TABLE users ADD COLUMN location TEXT NOT NULL DEFAULT ''")
+        if 'profile_image' not in columns:
+            c.execute("ALTER TABLE users ADD COLUMN profile_image TEXT NOT NULL DEFAULT ''")
     if not 0 <= COMMISSION <= 10000: raise RuntimeError('COMMISSION_BPS must be 0..10000')
     if MODE == 'production':
         if not BASE_URL.startswith('https://'): raise RuntimeError('Production requires HTTPS PUBLIC_URL')
@@ -118,7 +128,12 @@ def check_password(password, hashed):
 
 
 def public_user(row):
-    return {k: row[k] for k in ('id','email','name','producer','approved','admin')}
+    result = {k: row[k] for k in ('id','email','name','producer','approved','admin')}
+    # Location is an optional producer profile field; it is never collected silently.
+    result['location'] = row['location'] if 'location' in row.keys() else ''
+    has_image = 'profile_image' in row.keys() and bool(row['profile_image'])
+    result['profile_image_url'] = '/profile-media/' + str(row['id']) if has_image else ''
+    return result
 
 
 def auth(request: Request):
@@ -151,6 +166,8 @@ class Credentials(BaseModel):
 class Registration(Credentials):
     name: str = Field(min_length=2, max_length=80)
     producer: bool = False
+    location: str = Field(default='', max_length=160)
+    share_location: bool = False
     accept_terms: bool
 
 class BeatInput(BaseModel):
@@ -159,7 +176,7 @@ class BeatInput(BaseModel):
     genre: str = Field(min_length=2,max_length=40)
     bpm: int = Field(ge=30,le=300)
     musical_key: str = Field(min_length=1,max_length=20)
-    price: int = Field(ge=100,le=100000000)
+    price: int = Field(default=DEFAULT_BEAT_PRICE, ge=100,le=100000000)
     rights: bool
     disclosures: str = Field(default='',max_length=3000)
 
@@ -182,7 +199,21 @@ class Report(BaseModel):
 
 @app.get('/api/config')
 def config():
-    return {'brand':'GrinoBeats','currency':'GHS','demo':DEMO,'environment':MODE,'licence':LICENCE,'commission_bps':COMMISSION,'mobile_checkout':DIRECT_CHECKOUT,'web_checkout':bool(PAYSTACK_KEY) or DEMO,'max_upload_mb':MAX_UPLOAD//1024//1024}
+    return {
+        'brand':'GrinoBeats',
+        'currency':'GHS',
+        'demo':DEMO,
+        'environment':MODE,
+        'licence':LICENCE,
+        'commission_bps':COMMISSION,
+        'mobile_checkout':DIRECT_CHECKOUT,
+        'web_checkout':bool(PAYSTACK_KEY) or DEMO,
+        'max_upload_mb':MAX_UPLOAD//1024//1024,
+        'default_beat_price':DEFAULT_BEAT_PRICE,
+        'grinomusic_url':GRINOMUSIC_URL,
+        'grinomusic_privacy_url':GRINOMUSIC_PRIVACY_URL,
+        'grinomusic_deletion_url':GRINOMUSIC_DELETION_URL,
+    }
 
 @app.get('/api/health')
 def health():
@@ -195,9 +226,10 @@ def register(body: Registration):
     if not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+', email): fail(422, 'Enter a valid email address.')
     if not body.accept_terms: fail(422, 'Accept the terms to continue.')
     user_id = uid()
+    location = body.location.strip() if body.share_location else ''
     with db(write=True) as c:
         try:
-            c.execute('INSERT INTO users(id,email,password,name,producer,created) VALUES(?,?,?,?,?,?)', (user_id,email,password_hash(body.password),body.name.strip(),int(body.producer),now()))
+            c.execute('INSERT INTO users(id,email,password,name,producer,location,created) VALUES(?,?,?,?,?,?,?)', (user_id,email,password_hash(body.password),body.name.strip(),int(body.producer),location,now()))
         except sqlite3.IntegrityError: fail(409, 'That email is already registered.')
         audit(c,user_id,'terms_accept',user_id,'terms-v1')
     return login(Credentials(email=email,password=body.password))
@@ -214,6 +246,51 @@ def login(body: Credentials):
 
 @app.get('/api/me')
 def me(user=Depends(auth)): return public_user(user)
+
+@app.post('/api/me/profile-image')
+async def profile_image(file: UploadFile = File(...), user=Depends(auth)):
+    temporary = DATA / 'incoming' / uid()
+    total = 0
+    try:
+        with temporary.open('wb') as out:
+            while chunk := await file.read(1024 * 1024):
+                total += len(chunk)
+                if total > 8 * 1024 * 1024:
+                    fail(413, 'Profile image must be 8 MB or smaller.')
+                out.write(chunk)
+        try:
+            with Image.open(temporary) as image:
+                image.verify()
+            with Image.open(temporary) as image:
+                if image.width < 64 or image.height < 64 or image.width * image.height > 25000000:
+                    fail(422, 'Use an image between 64 pixels and 25 megapixels.')
+                converted = image.convert('RGB')
+                converted.thumbnail((1200, 1200))
+                final = DATA / 'profiles' / (user['id'] + '.jpg')
+                converted.save(temporary, format='JPEG', quality=90, optimize=True)
+        except HTTPException:
+            raise
+        except Exception:
+            fail(422, 'Upload a valid PNG or JPEG profile image.')
+        with db(write=True) as c:
+            temporary.replace(final)
+            c.execute('UPDATE users SET profile_image=? WHERE id=?', (str(final), user['id']))
+            audit(c, user['id'], 'profile_image_updated', user['id'])
+        return public_user({**user, 'profile_image': str(final)})
+    finally:
+        temporary.unlink(missing_ok=True)
+        await file.close()
+
+@app.get('/profile-media/{user_id}')
+def profile_media(user_id: str):
+    with db() as c:
+        row = c.execute("SELECT profile_image,producer,approved,disabled FROM users WHERE id=?", (user_id,)).fetchone()
+    if not row or not row['producer'] or not row['approved'] or row['disabled'] or not row['profile_image']:
+        fail(404, 'Profile image unavailable.')
+    image = Path(row['profile_image'])
+    if not image.is_file() or image.parent != (DATA / 'profiles'):
+        fail(404, 'Profile image unavailable.')
+    return FileResponse(image, media_type='image/jpeg')
 
 @app.post('/api/auth/logout')
 def logout(request: Request,user=Depends(auth)):
@@ -290,12 +367,12 @@ BASE_BEAT='SELECT b.*,u.name producer_name FROM beats b JOIN users u ON u.id=b.o
 def beats(q: str='', genre: str='', min_bpm: int=30,max_bpm: int=300,offset: int=0,limit: int=40):
     if len(q)>100 or offset<0 or not 1<=limit<=100: fail(422,'Invalid search.')
     with db() as c:
-        rows=c.execute(BASE_BEAT+" WHERE b.status IN ('published','sold') AND (?='' OR b.genre=?) AND b.bpm BETWEEN ? AND ? AND (b.title LIKE ? OR u.name LIKE ? OR b.genre LIKE ?) ORDER BY b.created DESC LIMIT ? OFFSET ?",(genre,genre,min_bpm,max_bpm,*(['%'+q+'%']*3),limit,offset)).fetchall()
+        rows=c.execute(BASE_BEAT+" WHERE b.status='published' AND (?='' OR b.genre=?) AND b.bpm BETWEEN ? AND ? AND (b.title LIKE ? OR u.name LIKE ? OR b.genre LIKE ?) ORDER BY b.created DESC LIMIT ? OFFSET ?",(genre,genre,min_bpm,max_bpm,*(['%'+q+'%']*3),limit,offset)).fetchall()
     return [beat_dict(r) for r in rows]
 
 @app.get('/api/beats/{beat_id}')
 def beat_detail(beat_id: str):
-    with db() as c: row=c.execute(BASE_BEAT+" WHERE b.id=? AND b.status IN ('published','sold')",(beat_id,)).fetchone()
+    with db() as c: row=c.execute(BASE_BEAT+" WHERE b.id=? AND b.status='published'",(beat_id,)).fetchone()
     if not row: fail(404,'Beat unavailable.')
     return beat_dict(row)
 
@@ -399,19 +476,19 @@ def unpublish(beat_id: str,user=Depends(producer)):
 @app.get('/media/{beat_id}/{kind}')
 def media(beat_id: str,kind: str):
     if kind not in ('preview','artwork'): fail(404,'Not found.')
-    with db() as c: b=c.execute("SELECT * FROM beats WHERE id=? AND status IN ('published','sold')",(beat_id,)).fetchone()
+    with db() as c: b=c.execute("SELECT * FROM beats WHERE id=? AND status='published'",(beat_id,)).fetchone()
     if not b or not b[kind] or not Path(b[kind]).is_file(): fail(404,'Media unavailable.')
     return FileResponse(b[kind],media_type='audio/mpeg' if kind=='preview' else 'image/jpeg')
 
 @app.get('/api/favourites')
 def favourites(user=Depends(auth)):
     with db() as c:
-        return [beat_dict(r) for r in c.execute(BASE_BEAT+" JOIN favourites f ON f.beat_id=b.id WHERE f.user_id=? AND b.status IN ('published','sold')",(user['id'],))]
+        return [beat_dict(r) for r in c.execute(BASE_BEAT+" JOIN favourites f ON f.beat_id=b.id WHERE f.user_id=? AND b.status='published'",(user['id'],))]
 
 @app.post('/api/favourites/{beat_id}')
 def favourite(beat_id: str,user=Depends(auth)):
     with db(write=True) as c:
-        if not c.execute("SELECT 1 FROM beats WHERE id=? AND status IN ('published','sold')",(beat_id,)).fetchone(): fail(404,'Beat not found.')
+        if not c.execute("SELECT 1 FROM beats WHERE id=? AND status='published'",(beat_id,)).fetchone(): fail(404,'Beat not found.')
         exists=c.execute('SELECT 1 FROM favourites WHERE user_id=? AND beat_id=?',(user['id'],beat_id)).fetchone()
         if exists: c.execute('DELETE FROM favourites WHERE user_id=? AND beat_id=?',(user['id'],beat_id))
         else: c.execute('INSERT INTO favourites VALUES(?,?)',(user['id'],beat_id))

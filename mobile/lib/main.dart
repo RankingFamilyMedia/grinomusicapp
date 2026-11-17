@@ -327,7 +327,11 @@ class _HomeState extends State<Home> {
         title: const Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.graphic_eq, color: gold),
+            Image(
+              image: AssetImage('assets/icon.png'),
+              width: 28,
+              height: 28,
+            ),
             SizedBox(width: 7),
             Text('GrinoBeats', style: TextStyle(fontWeight: FontWeight.w800)),
           ],
@@ -623,6 +627,8 @@ class _HomeState extends State<Home> {
                     ),
                   ),
                   const SizedBox(height: 20),
+                  _grinoMusicPromotion(),
+                  const SizedBox(height: 20),
                   TextField(
                     controller: search,
                     textInputAction: TextInputAction.search,
@@ -703,6 +709,50 @@ class _HomeState extends State<Home> {
       ],
     );
   }
+
+  Widget _grinoMusicPromotion() => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: const Color(0xFF18251B),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFF3C6144)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.music_note, color: green, size: 28),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'More for your music',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Stream, monetise and sell your finished music on GrinoMusic.',
+                    style: TextStyle(color: Colors.white70),
+                  ),
+                  const SizedBox(height: 10),
+                  TextButton(
+                    onPressed: () async {
+                      final url = text(api.config['grinomusic_url']);
+                      if (url.isNotEmpty) {
+                        await launchUrl(Uri.parse(url),
+                            mode: LaunchMode.externalApplication);
+                      }
+                    },
+                    child: const Text('Visit GrinoMusic'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
 
   Widget beatCard(Map<String, dynamic> b) => Container(
         decoration: BoxDecoration(
@@ -1005,11 +1055,24 @@ class _HomeState extends State<Home> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              text(u['name']),
-              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+            Row(
+              children: [
+                _profileAvatar(u),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(
+                    text(u['name']),
+                    style: const TextStyle(
+                        fontSize: 24, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
             ),
             Text(text(u['email'])),
+            if (text(u['location']).isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text('Location shared: ${u['location']}'),
+            ],
             const SizedBox(height: 12),
             Text(
               u['producer'] == 1
@@ -1096,11 +1159,60 @@ class _HomeState extends State<Home> {
           ],
         ),
       ),
+      panel(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'GrinoMusic services',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Use the main GrinoMusic platform to stream, monetise and sell your finished music.',
+            ),
+            Wrap(
+              spacing: 8,
+              children: [
+                TextButton(
+                  onPressed: () => _openConfigUrl('grinomusic_url'),
+                  child: const Text('Open GrinoMusic'),
+                ),
+                TextButton(
+                  onPressed: () => _openConfigUrl('grinomusic_privacy_url'),
+                  child: const Text('Privacy'),
+                ),
+                TextButton(
+                  onPressed: () => _openConfigUrl('grinomusic_deletion_url'),
+                  child: const Text('Deletion request'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
       if (u['admin'] == 1)
         const Text(
           'Administration is available in the secured web console using this account.',
         ),
     ]);
+  }
+
+  Widget _profileAvatar(Map<String, dynamic> u) {
+    final path = text(u['profile_image_url']);
+    return CircleAvatar(
+      radius: 28,
+      backgroundImage:
+          path.isEmpty ? null : NetworkImage(api.uri(path).toString()),
+      child: path.isEmpty ? const Icon(Icons.person_outline, size: 28) : null,
+    );
+  }
+
+  Future<void> _openConfigUrl(String key) async {
+    final value = text(api.config[key]);
+    if (value.isNotEmpty) {
+      await launchUrl(Uri.parse(value), mode: LaunchMode.externalApplication);
+    }
   }
 
   Widget library() => scroll([
@@ -1428,15 +1540,33 @@ class _AuthScreenState extends State<AuthScreen> {
   final form = GlobalKey<FormState>();
   final email = TextEditingController(),
       password = TextEditingController(),
-      name = TextEditingController();
+      name = TextEditingController(),
+      location = TextEditingController();
   bool register = false, producer = false, terms = false, busy = false;
+  bool shareLocation = false;
+  PlatformFile? profileImage;
   String? error;
   @override
   void dispose() {
     email.dispose();
     password.dispose();
     name.dispose();
+    location.dispose();
     super.dispose();
+  }
+
+  Future<void> pickProfileImage() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['jpg', 'jpeg', 'png'],
+      );
+      if (result != null && mounted) {
+        setState(() => profileImage = result.files.single);
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = 'Could not pick profile image: $e');
+    }
   }
 
   Future<void> submit() async {
@@ -1457,8 +1587,23 @@ class _AuthScreenState extends State<AuthScreen> {
           'name': name.text.trim(),
           'producer': producer,
           'accept_terms': terms,
+          'location': location.text.trim(),
+          'share_location': shareLocation,
         },
       }, register: register);
+      if (register && profileImage != null) {
+        try {
+          await widget.api.uploadProfileImage(profileImage!);
+        } catch (e) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                  content:
+                      Text('Account created. Profile image was not saved: $e')),
+            );
+          }
+        }
+      }
       if (mounted) Navigator.pop(context);
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
@@ -1476,7 +1621,11 @@ class _AuthScreenState extends State<AuthScreen> {
             child: ListView(
               padding: const EdgeInsets.all(24),
               children: [
-                const Icon(Icons.graphic_eq, size: 65, color: gold),
+                const Image(
+                  image: AssetImage('assets/icon.png'),
+                  width: 82,
+                  height: 82,
+                ),
                 const SizedBox(height: 25),
                 Text(
                   register ? 'Create your account' : 'Welcome back',
@@ -1498,6 +1647,31 @@ class _AuthScreenState extends State<AuthScreen> {
                           validator: (v) => (v?.trim().length ?? 0) >= 2
                               ? null
                               : 'Enter your name',
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: location,
+                          decoration: const InputDecoration(
+                            labelText: 'Location (optional)',
+                            hintText: 'City or region, not your exact address',
+                          ),
+                          maxLength: 160,
+                        ),
+                        CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text(
+                              'Share this location on my producer profile'),
+                          subtitle: const Text(
+                              'Use a city or region only; never enter a private address.'),
+                          value: shareLocation,
+                          onChanged: (v) =>
+                              setState(() => shareLocation = v ?? false),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: busy ? null : pickProfileImage,
+                          icon: const Icon(Icons.add_a_photo_outlined),
+                          label: Text(profileImage?.name ??
+                              'Add profile image (optional)'),
                         ),
                         const SizedBox(height: 12),
                       ],
@@ -1666,7 +1840,7 @@ class _BeatEditorState extends State<BeatEditor> {
     musicalKey = TextEditingController(text: text(b['musical_key']));
     price = TextEditingController(
       text: b['price'] == null
-          ? '500'
+          ? '300'
           : ((b['price'] as num) / 100).toStringAsFixed(2),
     );
     disclosures = TextEditingController(text: text(b['disclosures']));

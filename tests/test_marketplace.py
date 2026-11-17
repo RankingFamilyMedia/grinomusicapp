@@ -29,6 +29,13 @@ class MarketplaceTests(unittest.TestCase):
     def setUp(self):
         for p in Path(TEMP.name).glob('grinobeats.sqlite3*'): p.unlink(missing_ok=True)
         module.limits.clear()
+        def fake_process(beat_id, master_path):
+            preview=module.DATA/'previews'/(beat_id+'.mp3')
+            preview.write_bytes(b'test tagged preview')
+            with module.db(write=True) as c:
+                c.execute("UPDATE beats SET preview=?,status='draft',error='' WHERE id=?",(str(preview),beat_id))
+        self.audio_patch=patch.object(module,'process_audio',side_effect=fake_process)
+        self.audio_patch.start()
         self.client=TestClient(module.app)
         self.client.__enter__()
         self.producer=self.register('producer@example.com',True)
@@ -36,7 +43,9 @@ class MarketplaceTests(unittest.TestCase):
         self.other=self.register('other@example.com')
         with module.db(write=True) as c: c.execute('UPDATE users SET approved=1 WHERE id=?',(self.producer['user']['id'],))
 
-    def tearDown(self): self.client.__exit__(None,None,None)
+    def tearDown(self):
+        self.client.__exit__(None,None,None)
+        self.audio_patch.stop()
 
     def register(self,email,producer=False):
         r=self.client.post('/api/auth/register',json={'email':email,'password':'long-password-123','name':email.split('@')[0],'producer':producer,'accept_terms':True})
@@ -71,7 +80,9 @@ class MarketplaceTests(unittest.TestCase):
 
     def test_full_sale_private_download_and_balanced_ledger(self):
         beat,order=self.paid()
-        self.assertEqual(self.client.get('/api/beats/'+beat).json()['status'],'sold')
+        self.assertEqual(self.client.get('/api/beats/'+beat).status_code,404)
+        self.assertEqual(self.client.get('/api/beats').json(),[])
+        self.assertEqual(self.client.get('/media/'+beat+'/preview').status_code,404)
         response=self.client.get('/api/orders/'+order+'/download',headers=self.headers(self.buyer))
         self.assertEqual(response.status_code,200)
         self.assertEqual(response.content,wav_bytes())
@@ -174,6 +185,20 @@ class MarketplaceTests(unittest.TestCase):
         self.assertTrue(self.post('/api/favourites/'+beat,account=self.buyer).json()['saved'])
         self.assertEqual(len(self.client.get('/api/favourites',headers=self.headers(self.buyer)).json()),1)
         self.assertFalse(self.post('/api/favourites/'+beat,account=self.buyer).json()['saved'])
+
+    def test_registration_keeps_optional_producer_location_private_until_shared(self):
+        account=self.client.post('/api/auth/register',json={
+            'email':'location@example.com','password':'long-password-123','name':'Location Producer',
+            'producer':True,'location':'Accra, Ghana','share_location':False,'accept_terms':True,
+        })
+        self.assertEqual(account.status_code,201,account.text)
+        self.assertEqual(account.json()['user']['location'],'')
+
+    def test_profile_image_upload_is_validated_and_returned_on_me(self):
+        # A non-image must not be stored as a profile image.
+        response=self.client.post('/api/me/profile-image',files={'file':('profile.jpg',b'not-an-image','image/jpeg')},headers=self.headers(self.producer))
+        self.assertEqual(response.status_code,422)
+        self.assertEqual(self.client.get('/api/me',headers=self.headers(self.producer)).json()['profile_image_url'],'')
 
     def test_account_deletion_revokes_session_and_login(self):
         self.assertEqual(self.post('/api/me/delete',{'action':'delete'},self.buyer).status_code,200)

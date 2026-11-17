@@ -7,16 +7,19 @@ GrinoBeats by GrinoMusic: an exclusive beat marketplace with a Flutter Android/i
 ## What works
 
 - Buyer and producer registration, login, secure mobile session storage, logout and account deletion.
+- Optional producer city/region sharing and validated producer profile image upload; exact addresses are not requested or stored by the registration form.
 - Producer dashboard with real database totals, beat listing creation/editing, PCM WAV upload, artwork upload, ownership declarations and prior-licence disclosures.
 - FFmpeg processing of private masters into spoken-tag, low-bitrate public previews.
 - Admin producer approval and beat approval/rejection/suspension.
 - Search by title/producer/genre, genre chips, server BPM filters, audio previews and favourites.
+- A paid exclusive beat is removed from the public catalogue, detail, preview/artwork and favourites endpoints immediately after verified fulfilment; the buyer's private library and licence remain available.
 - Exclusive reservations protected by a database constraint and transactional checkout.
 - Paystack web payment initialisation, server verification, signed webhook validation, deduplication and immutable order/licence snapshots.
 - Development-only simulated payments; no fixed credentials or demo accounts in a normal database.
 - Buyer purchase library, authenticated master downloads and readable/copyable purchase licence records with PDF downloads.
 - Producer commission ledger, settlement holds, balance-reserved withdrawal requests and admin-recorded manual payouts.
 - Listing reports, audit history, SMTP password-reset flow and responsive admin console.
+- GrinoMusic promotion links are returned from `/api/config`; privacy and deletion links can be overridden in deployment environment variables.
 - Android/iOS runner source, build scripts, CI and Codemagic configuration.
 
 ## Quick start on your PC
@@ -31,7 +34,7 @@ macOS/Linux:
 bash START_MAC_LINUX.sh
 ```
 
-Open http://127.0.0.1:8000. Register as a producer. Your first real database is empty until you upload and publish beats.
+Open http://127.0.0.1:8000. Register as a producer. Your first real database is empty until you upload and publish beats. New producer forms default to GHS 300, but the producer can set another price before submission.
 
 Create the administrator from a terminal in this folder with the virtual environment active:
 

@@ -31,8 +31,11 @@ android {
 
         // The application ID is public configuration. Release values may be
         // overridden in CI without putting credentials in the repository.
+        // The release build must never silently fall back to Google's sample
+        // app ID. The production ID is public configuration; keep it here as
+        // a safe fallback when a local release build has no CI environment.
         manifestPlaceholders["ADMOB_APP_ID"] = System.getenv("GRINOBEATS_ADMOB_APP_ID")
-            ?: "ca-app-pub-3940256099942544~3347511713"
+            ?: "ca-app-pub-6208745110537063~3563818325"
     }
 
 

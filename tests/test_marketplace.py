@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 import wave
+from types import SimpleNamespace
 
 TEMP = tempfile.TemporaryDirectory()
 os.environ['DATA_DIR'] = TEMP.name
@@ -123,6 +124,24 @@ class MarketplaceTests(unittest.TestCase):
         r=self.post('/api/producer/beats/'+beat+'/unpublish',account=self.other)
         self.assertEqual(r.status_code,404)
 
+    def test_mp3_master_is_accepted_and_downloaded_with_mp3_type(self):
+        r=self.post('/api/producer/beats',{'title':'MP3 Test Beat','description':'Original MP3 test','genre':'Afrobeats','bpm':100,'musical_key':'A minor','price':30000,'rights':True,'disclosures':'None'})
+        self.assertEqual(r.status_code,201,r.text); beat=r.json()['id']
+        fake_ffmpeg=SimpleNamespace(returncode=0,stderr='Duration: 00:00:06.00, start: 0.000000, bitrate: 128 kb/s')
+        with patch.object(module.subprocess,'run',return_value=fake_ffmpeg):
+            r=self.client.post('/api/producer/beats/'+beat+'/asset',data={'kind':'master'},files={'file':('test.mp3',b'fake mp3 bytes','audio/mpeg')},headers=self.headers(self.producer))
+        self.assertEqual(r.status_code,200,r.text)
+        with module.db(write=True) as c:
+            c.execute("UPDATE beats SET status='published' WHERE id=?",(beat,))
+            master=c.execute('SELECT master FROM beats WHERE id=?',(beat,)).fetchone()[0]
+        self.assertTrue(master.endswith('.mp3'))
+        order=self.checkout(beat).json()['id']
+        self.assertEqual(self.post('/api/orders/'+order+'/demo-pay',account=self.buyer).status_code,200)
+        response=self.client.get('/api/orders/'+order+'/download',headers=self.headers(self.buyer))
+        self.assertEqual(response.status_code,200)
+        self.assertIn('audio/mpeg',response.headers.get('content-type',''))
+        self.assertIn('.mp3',response.headers.get('content-disposition',''))
+
     def test_self_purchase_and_mobile_channel_rejected(self):
         beat=self.listing()
         self.assertEqual(self.checkout(beat,self.producer).status_code,409)
@@ -175,6 +194,43 @@ class MarketplaceTests(unittest.TestCase):
         self.assertEqual(self.post('/api/admin/beats/'+beat,{'action':'publish'},self.other).status_code,422)
         self.assertEqual(self.post('/api/admin/users/'+self.producer['user']['id'],{'action':'approve'},self.other).status_code,200)
         self.assertEqual(self.post('/api/admin/beats/'+beat,{'action':'publish'},self.other).status_code,200)
+
+    def test_admin_can_create_manage_accounts_and_post_a_beat(self):
+        self.assertEqual(self.client.get('/api/admin/users',headers=self.headers(self.buyer)).status_code,403)
+        with module.db(write=True) as c:
+            c.execute('UPDATE users SET admin=1 WHERE id=?',(self.other['user']['id'],))
+        admin=self.other
+        created=self.client.post('/api/admin/users',json={
+            'email':'cms-producer@example.com','name':'CMS Producer','password':'cms-password-123',
+            'producer':True,'approved':True,'location':'Accra'
+        },headers=self.headers(admin))
+        self.assertEqual(created.status_code,201,created.text)
+        owner=created.json()
+        self.assertTrue(owner['producer']); self.assertTrue(owner['approved']); self.assertNotIn('password',owner)
+        updated=self.client.put('/api/admin/users/'+owner['id'],json={
+            'name':'CMS Producer Updated','producer':True,'approved':True,'location':'Kumasi','reason':'Verified producer profile'
+        },headers=self.headers(admin))
+        self.assertEqual(updated.status_code,200,updated.text)
+        beat=self.client.post('/api/admin/beats',json={
+            'owner_id':owner['id'],'title':'CMS Posted Beat','description':'Admin-created test listing',
+            'genre':'Afrobeats','bpm':100,'musical_key':'A minor','price':30000,'rights':True,'disclosures':'None'
+        },headers=self.headers(admin))
+        self.assertEqual(beat.status_code,201,beat.text); beat_id=beat.json()['id']
+        asset=self.client.post('/api/admin/beats/'+beat_id+'/asset',data={'kind':'master'},files={'file':('cms.wav',wav_bytes(),'audio/wav')},headers=self.headers(admin))
+        self.assertEqual(asset.status_code,200,asset.text)
+        listing=self.client.get('/api/admin/beats',headers=self.headers(admin)).json()
+        self.assertTrue(next(b for b in listing if b['id']==beat_id)['has_preview'])
+        edited=self.client.put('/api/admin/beats/'+beat_id,json={'title':'CMS Posted Beat Updated','price':35000,'reason':'Corrected catalogue metadata'},headers=self.headers(admin))
+        self.assertEqual(edited.status_code,200,edited.text); self.assertEqual(edited.json()['title'],'CMS Posted Beat Updated')
+        published=self.client.post('/api/admin/beats/'+beat_id,json={'action':'publish','reason':'Rights and preview reviewed'},headers=self.headers(admin))
+        self.assertEqual(published.status_code,200,published.text)
+        self.assertEqual(self.client.get('/api/beats').status_code,200)
+
+    def test_admin_cannot_remove_last_active_admin(self):
+        with module.db(write=True) as c:
+            c.execute('UPDATE users SET admin=1 WHERE id=?',(self.other['user']['id'],))
+        r=self.client.put('/api/admin/users/'+self.other['user']['id'],json={'admin':False,'reason':'test'},headers=self.headers(self.other))
+        self.assertEqual(r.status_code,409,r.text)
 
     def test_session_revocation(self):
         self.assertEqual(self.post('/api/auth/logout',account=self.buyer).status_code,200)

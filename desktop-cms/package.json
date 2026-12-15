@@ -1,0 +1,40 @@
+{
+  "name": "grinobeats-desktop-cms",
+  "version": "1.1.3",
+  "private": true,
+  "description": "Secure desktop shell for the GrinoBeats administration console.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^39.1.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "org.grinomusic.grinobeats.cms",
+    "productName": "GrinoBeats CMS",
+    "asar": true,
+    "files": [
+      "main.js",
+      "preload.js",
+      "README.md",
+      "icon.png"
+    ],
+    "win": {
+      "icon": "icon.png",
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "GrinoBeats-CMS-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  }
+}

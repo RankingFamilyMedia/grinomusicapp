@@ -8,7 +8,7 @@ GrinoBeats by GrinoMusic: an exclusive beat marketplace with a Flutter Android/i
 
 - Buyer and producer registration, login, secure mobile session storage, logout and account deletion.
 - Optional producer city/region sharing and validated producer profile image upload; exact addresses are not requested or stored by the registration form.
-- Producer dashboard with real database totals, beat listing creation/editing, PCM WAV upload, artwork upload, ownership declarations and prior-licence disclosures.
+- Producer dashboard with real database totals, beat listing creation/editing, MP3 or PCM WAV upload, artwork upload, ownership declarations and prior-licence disclosures.
 - FFmpeg processing of private masters into spoken-tag, low-bitrate public previews.
 - Admin producer approval and beat approval/rejection/suspension.
 - Search by title/producer/genre, genre chips, server BPM filters, audio previews and favourites.
@@ -19,6 +19,9 @@ GrinoBeats by GrinoMusic: an exclusive beat marketplace with a Flutter Android/i
 - Buyer purchase library, authenticated master downloads and readable/copyable purchase licence records with PDF downloads.
 - Producer commission ledger, settlement holds, balance-reserved withdrawal requests and admin-recorded manual payouts.
 - Listing reports, audit history, SMTP password-reset flow and responsive admin console.
+- Installable Windows CMS with administrator-only account creation/editing,
+  producer approval, password resets, account disabling, beat posting,
+  artwork/WAV upload, catalogue metadata editing and audited moderation.
 - GrinoMusic promotion links are returned from `/api/config`; privacy and deletion links can be overridden in deployment environment variables.
 - Android/iOS runner source, build scripts, CI and Codemagic configuration.
 
@@ -141,7 +144,7 @@ Default settlement hold: 7 days. A verified successful payment creates pending p
 - No verified email onboarding, admin MFA, collaborator split settlement or automated ownership verification. The ownership declaration and moderation workflow are implemented.
 - Password reset requires a working SMTP configuration. Terms/privacy pages are clearly labelled launch templates; supply operator identity, contact, actual retention periods and approved commercial terms.
 - Licence records are available as text and generated PDFs; they are not digitally signed contracts. Licence templates require review; exclusivity does not automatically transfer copyright or publishing.
-- Uploads support WAV masters and PNG/JPEG artwork. Stems ZIPs, MP3 masters, resumable uploads, antivirus integration and background download resumes are not implemented.
+- Uploads support MP3 or WAV masters and PNG/JPEG artwork. Stems ZIPs, resumable uploads, antivirus integration and background download resumes are not implemented.
 - Tagged previews are a deterrent, not DRM. Native lock-screen media controls and resilient background playback are not included.
 - Files are served through authenticated endpoints, not public buckets. Downloads load the WAV into mobile memory before invoking native Save; default upload limit is 100 MB. Lower it if your target devices require that.
 - Authentication uses expiring opaque seven-day sessions, not refresh-token rotation. In-memory rate limits reset on restart and are designed for one process; add a durable gateway before scaling.
@@ -169,6 +172,7 @@ See `docs/VALIDATION.md` for checks actually completed in the generation environ
 - `server/schema.sql` — database schema and integrity constraints.
 - `server/manage.py` — private admin bootstrap and optional demo seeding.
 - `web/` — responsive storefront and admin console served by the same origin.
+- `desktop-cms/` — installable Windows shell for that same authenticated admin console.
 - `scripts/` — local server and native runner generation.
 - `tests/` — integration tests for marketplace and payment invariants.
 

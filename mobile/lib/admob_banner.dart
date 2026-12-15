@@ -14,15 +14,15 @@ class GrinoBeatsAdBanner extends StatefulWidget {
 
 class _GrinoBeatsAdBannerState extends State<GrinoBeatsAdBanner> {
   BannerAd? _banner;
+  bool _loaded = false;
 
   static const releaseUnit = String.fromEnvironment(
     'GRINOBEATS_ADMOB_BANNER_ID',
     defaultValue: 'ca-app-pub-6208745110537063/9383031926',
   );
 
-  String get unitId => kReleaseMode
-      ? releaseUnit
-      : 'ca-app-pub-3940256099942544/9214589741';
+  String get unitId =>
+      kReleaseMode ? releaseUnit : 'ca-app-pub-3940256099942544/9214589741';
 
   @override
   void initState() {
@@ -32,7 +32,18 @@ class _GrinoBeatsAdBannerState extends State<GrinoBeatsAdBanner> {
       size: AdSize.banner,
       request: const AdRequest(),
       listener: BannerAdListener(
-        onAdFailedToLoad: (ad, _) => ad.dispose(),
+        onAdLoaded: (ad) {
+          if (!mounted) {
+            ad.dispose();
+            return;
+          }
+          setState(() => _loaded = true);
+        },
+        onAdFailedToLoad: (ad, error) {
+          ad.dispose();
+          debugPrint('GrinoBeats AdMob banner failed: $error');
+          if (mounted) setState(() => _banner = null);
+        },
       ),
     );
     banner.load();
@@ -48,7 +59,7 @@ class _GrinoBeatsAdBannerState extends State<GrinoBeatsAdBanner> {
   @override
   Widget build(BuildContext context) {
     final banner = _banner;
-    if (banner == null) return const SizedBox.shrink();
+    if (banner == null || !_loaded) return const SizedBox.shrink();
     return SizedBox(
       width: banner.size.width.toDouble(),
       height: banner.size.height.toDouble(),

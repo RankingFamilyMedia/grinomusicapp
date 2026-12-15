@@ -7,7 +7,7 @@ workflows:
       flutter: 3.50.0
       vars:
         # Set to your real HTTPS backend in Codemagic, not a secret.
-        API_URL: https://example.invalid
+        API_URL: https://beats.grinomusic.org
         GRINOBEATS_ADMOB_APP_ID: ca-app-pub-6208745110537063~3563818325
         GRINOBEATS_ADMOB_BANNER_ID: ca-app-pub-6208745110537063/9383031926
     scripts:
@@ -26,7 +26,7 @@ workflows:
     environment:
       flutter: 3.50.0
       vars:
-        API_URL: https://example.invalid
+        API_URL: https://beats.grinomusic.org
         GRINOBEATS_ADMOB_APP_ID: ca-app-pub-6208745110537063~3563818325
         GRINOBEATS_ADMOB_BANNER_ID: ca-app-pub-6208745110537063/9383031926
     scripts:
